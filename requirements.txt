@@ -1,0 +1,25 @@
+# SLMVT — Requirements
+# Install with: pip install -r requirements.txt --break-system-packages
+
+# Core CV
+opencv-python>=4.8.0
+numpy>=1.24.0
+
+# OCR
+easyocr>=1.7.0
+
+# Deep Learning (for LLaVA and TinyLlama)
+torch>=2.1.0
+torchvision>=0.16.0
+transformers>=4.38.0
+accelerate>=0.27.0
+bitsandbytes>=0.42.0  # 4-bit quantization for RTX 4060
+
+# Utilities
+Pillow>=10.0.0
+
+# Web interface (optional)
+flask>=3.0.0
+
+# Optional: Ollama Python client
+# ollama>=0.1.0

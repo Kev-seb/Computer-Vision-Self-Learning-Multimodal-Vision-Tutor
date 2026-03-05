@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLMVT — Vision Tutor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080c10;
+      --surface: #0d1117;
+      --surface2: #131920;
+      --surface3: #1a2230;
+      --border: #1e2d3d;
+      --border-bright: #2a4060;
+      --text: #c8d8ea;
+      --text-dim: #6b8099;
+      --text-bright: #eaf2ff;
+      --accent: #00d4ff;
+      --accent2: #7c3aed;
+      --accent3: #10b981;
+      --accent4: #f59e0b;
+      --accent5: #ef4444;
+      --glow: rgba(0, 212, 255, 0.15);
+      --glow2: rgba(124, 58, 237, 0.12);
+      --mono: 'Space Mono', monospace;
+      --sans: 'Sora', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Scan-line overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.03) 2px,
+        rgba(0,0,0,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ── Grid background ── */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .bg-glow {
+      position: fixed;
+      top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 800px; height: 600px;
+      background: radial-gradient(ellipse, rgba(0,212,255,0.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 40px 0 32px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+    }
+
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+      box-shadow: 0 0 20px var(--glow);
+    }
+
+    .header-text h1 {
+      font-family: var(--mono);
+      font-size: 22px;
+      color: var(--text-bright);
+      letter-spacing: 0.05em;
+    }
+
+    .header-text .tagline {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .header-badge {
+      margin-left: auto;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent3);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Two-column layout ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface2);
+    }
+
+    .card-header .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .card-header h2 {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .card-header .step-badge {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent);
+      background: rgba(0,212,255,0.08);
+      border: 1px solid rgba(0,212,255,0.2);
+      border-radius: 4px;
+      padding: 2px 8px;
+    }
+
+    .card-body { padding: 20px; }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      border: 2px dashed var(--border-bright);
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      position: relative;
+      background: var(--surface2);
+    }
+
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.04);
+      box-shadow: inset 0 0 40px rgba(0,212,255,0.04);
+    }
+
+    .upload-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+      opacity: 0.6;
+    }
+
+    .upload-zone p {
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.6;
+    }
+
+    .upload-zone strong {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    #file-input { display: none; }
+
+    .preview-img {
+      width: 100%;
+      border-radius: 8px;
+      display: none;
+      max-height: 320px;
+      object-fit: contain;
+      background: #000;
+    }
+
+    /* ── Analyze button ── */
+    .analyze-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px 24px;
+      background: linear-gradient(135deg, var(--accent), #0099bb);
+      border: none;
+      border-radius: 10px;
+      color: #000;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .analyze-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 30px rgba(0,212,255,0.3);
+    }
+
+    .analyze-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .analyze-btn .btn-shimmer {
+      position: absolute;
+      top: -50%; left: -60%;
+      width: 40%; height: 200%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      transform: skewX(-20deg);
+      animation: shimmer 2s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { left: -60%; }
+      100% { left: 120%; }
+    }
+
+    /* ── Pipeline visualization ── */
+    .pipeline-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pipeline-step {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      transition: all 0.4s;
+      font-size: 12px;
+    }
+
+    .pipeline-step.active {
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.06);
+      box-shadow: 0 0 20px rgba(0,212,255,0.08);
+    }
+
+    .pipeline-step.done {
+      border-color: var(--accent3);
+      background: rgba(16,185,129,0.05);
+    }
+
+    .pipeline-step.error {
+      border-color: var(--accent5);
+      background: rgba(239,68,68,0.05);
+    }
+
+    .step-icon {
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+      background: var(--surface3);
+      border: 1px solid var(--border);
+    }
+
+    .pipeline-step.active .step-icon {
+      background: rgba(0,212,255,0.15);
+      border-color: var(--accent);
+    }
+
+    .pipeline-step.done .step-icon {
+      background: rgba(16,185,129,0.15);
+      border-color: var(--accent3);
+    }
+
+    .step-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      flex: 1;
+    }
+
+    .pipeline-step.active .step-label { color: var(--accent); }
+    .pipeline-step.done .step-label { color: var(--accent3); }
+
+    .step-status {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .pipeline-step.active .step-status { color: var(--accent); }
+    .pipeline-step.done .step-status { color: var(--accent3); }
+
+    .pipeline-arrow {
+      text-align: center;
+      color: var(--border-bright);
+      font-size: 12px;
+      padding: 0 14px;
+      font-family: var(--mono);
+    }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 12px; height: 12px;
+      border: 2px solid transparent;
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    /* ── Results section ── */
+    .results-grid {
+      grid-column: 1 / -1;
+      display: none;
+    }
+
+    .results-grid.show { display: block; }
+
+    /* ── Domain badge ── */
+    .domain-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 20px;
+      background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(124,58,237,0.08));
+      border-bottom: 1px solid var(--border);
+    }
+
+    .domain-icon {
+      width: 52px; height: 52px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 20px var(--glow);
+    }
+
+    .domain-info h3 {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .domain-info .concept {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-bright);
+      margin: 4px 0;
+    }
+
+    .domain-info .subject {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    .confidence-display {
+      margin-left: auto;
+      text-align: right;
+    }
+
+    .confidence-value {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent3);
+      line-height: 1;
+    }
+
+    .confidence-label {
+      font-size: 10px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-top: 4px;
+    }
+
+    /* ── Explanation text ── */
+    .explanation-text {
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--text);
+    }
+
+    .explanation-text p + p {
+      margin-top: 12px;
+    }
+
+    /* ── Learning points ── */
+    .learning-points {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .lp-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      transition: border-color 0.2s;
+    }
+
+    .lp-item:hover { border-color: var(--border-bright); }
+
+    .lp-num {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent);
+      background: rgba(0,212,255,0.1);
+      border-radius: 4px;
+      padding: 2px 6px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ── Evidence panel ── */
+    .evidence-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .evidence-item {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      padding: 8px 12px;
+      background: var(--surface2);
+      border-left: 2px solid var(--accent2);
+      border-radius: 0 6px 6px 0;
+      line-height: 1.5;
+    }
+
+    /* ── Structural scores ── */
+    .score-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      font-family: var(--mono);
+    }
+
+    .score-label {
+      width: 180px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+      font-size: 10px;
+    }
+
+    .score-bar-track {
+      flex: 1;
+      height: 6px;
+      background: var(--surface3);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .score-bar-fill.top {
+      background: linear-gradient(90deg, var(--accent), #00ffcc);
+    }
+
+    .score-val {
+      width: 44px;
+      text-align: right;
+      color: var(--text-dim);
+      font-size: 10px;
+    }
+
+    /* ── OCR text ── */
+    .ocr-text {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.7;
+      max-height: 140px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .ocr-text::-webkit-scrollbar { width: 4px; }
+    .ocr-text::-webkit-scrollbar-track { background: transparent; }
+    .ocr-text::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+    /* ── Error state ── */
+    .error-msg {
+      background: rgba(239,68,68,0.08);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 10px;
+      padding: 16px 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #fca5a5;
+      display: none;
+    }
+
+    .error-msg.show { display: block; }
+
+    /* ── Meta row ── */
+    .meta-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface2);
+    }
+
+    .meta-chip {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .meta-chip span {
+      color: var(--accent4);
+    }
+
+    /* ── Progress bar ── */
+    .progress-bar {
+      height: 2px;
+      background: var(--surface3);
+      position: relative;
+      overflow: hidden;
+      border-radius: 1px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      width: 0%;
+      transition: width 0.4s ease;
+      position: relative;
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      right: 0; top: -1px;
+      width: 6px; height: 4px;
+      background: var(--accent);
+      border-radius: 2px;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 32px 0 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .fade-up { animation: fadeUp 0.5s ease forwards; }
+
+    .pulse { animation: pulse 1.5s ease infinite; }
+
+    /* ── Supported types ── */
+    .type-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .type-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      background: var(--surface3);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 3px 10px;
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+
+<div class="wrapper">
+  <header>
+    <div class="logo-icon">🎓</div>
+    <div class="header-text">
+      <h1>SLMVT</h1>
+      <div class="tagline">Self-Learning Multimodal Vision Tutor</div>
+    </div>
+    <div class="header-badge">● PIPELINE ACTIVE</div>
+  </header>
+
+  <div class="main-grid">
+
+    <!-- LEFT: Upload + Pipeline -->
+    <div style="display:flex;flex-direction:column;gap:24px;">
+
+      <!-- Upload card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="dot"></div>
+          <h2>Image Input</h2>
+          <span class="step-badge">INPUT</span>
+        </div>
+        <div class="card-body">
+          <div class="upload-zone" id="upload-zone">
+            <div class="upload-icon">📷</div>
+            <p>
+              <strong>Drop an academic image here</strong><br>
+              or click to browse<br>
+              <span style="font-size:11px;opacity:0.6;margin-top:6px;display:block;">PNG, JPG, JPEG, BMP, TIFF</span>
+            </p>
+            <img id="preview" class="preview-img" alt="Preview">
+          </div>
+          <input type="file" id="file-input" accept="image/*">
+          <div class="progress-bar" style="margin-top:12px;" id="progress-wrap">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <button class="analyze-btn" id="analyze-btn" disabled>
+            <div class="btn-shimmer"></div>
+            ANALYZE IMAGE
+          </button>
+        </div>
+        <div class="type-pills">
+          <span class="type-pill">Lecture Slides</span>
+          <span class="type-pill">Circuits</span>
+          <span class="type-pill">Graphs</span>
+          <span class="type-pill">Flowcharts</span>
+          <span class="type-pill">Math Derivations</span>
+          <span class="type-pill">Diagrams</span>
+          <span class="type-pill">Textbook Pages</span>
+          <span class="type-pill">PCB / Schematics</span>
+        </div>
+      </div>
+
+      <!-- Error -->
+      <div class="error-msg" id="error-msg">
+        ⚠ <span id="error-text"></span>
+      </div>
+
+      <!-- Pipeline status card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="dot" style="background:var(--accent2);box-shadow:0 0 8px var(--accent2)"></div>
+          <h2>Analysis Pipeline</h2>
+        </div>
+        <div class="card-body">
+          <div class="pipeline-steps">
+            <div class="pipeline-step" id="step-1">
+              <div class="step-icon">👁</div>
+              <span class="step-label">Structural Vision Analysis</span>
+              <span class="step-status" id="step-1-status">WAITING</span>
+            </div>
+            <div class="pipeline-arrow">↓</div>
+            <div class="pipeline-step" id="step-2">
+              <div class="step-icon">📝</div>
+              <span class="step-label">OCR & Layout Analysis</span>
+              <span class="step-status" id="step-2-status">WAITING</span>
+            </div>
+            <div class="pipeline-arrow">↓</div>
+            <div class="pipeline-step" id="step-3">
+              <div class="step-icon">🔒</div>
+              <span class="step-label">Domain Lock</span>
+              <span class="step-status" id="step-3-status">WAITING</span>
+            </div>
+            <div class="pipeline-arrow">↓</div>
+            <div class="pipeline-step" id="step-4">
+              <div class="step-icon">🧠</div>
+              <span class="step-label">LLM Concept Explanation</span>
+              <span class="step-status" id="step-4-status">WAITING</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Structural scores preview (pre-analysis) -->
+    <div style="display:flex;flex-direction:column;gap:24px;">
+
+      <div class="card" id="info-card">
+        <div class="card-header">
+          <div class="dot" style="background:var(--accent4);box-shadow:0 0 8px var(--accent4)"></div>
+          <h2>Architecture Overview</h2>
+        </div>
+        <div class="card-body" style="font-size:13px;line-height:1.8;color:var(--text-dim);">
+          <p style="color:var(--text);font-weight:500;margin-bottom:12px;">
+            Four-stage deterministic pipeline:
+          </p>
+          <p><span style="color:var(--accent)">①</span> <strong style="color:var(--text)">StructuralClassifier</strong> — OpenCV edge, line, and shape analysis produces domain scores without AI guessing.</p>
+          <br>
+          <p><span style="color:var(--accent)">②</span> <strong style="color:var(--text)">LayoutAnalyzer</strong> — EasyOCR extracts text, detects equations, axis labels, and keywords.</p>
+          <br>
+          <p><span style="color:var(--accent)">③</span> <strong style="color:var(--text)">DomainEngine</strong> — Fuses both signals with override rules and locks the domain. The LLM cannot change this.</p>
+          <br>
+          <p><span style="color:var(--accent)">④</span> <strong style="color:var(--text)">AcademicReasoner</strong> — Qwen2.5-VL generates a structured explanation constrained to the locked domain.</p>
+        </div>
+      </div>
+
+      <div class="card" id="domain-preview-card">
+        <div class="card-header">
+          <div class="dot" style="background:var(--accent3);box-shadow:0 0 8px var(--accent3)"></div>
+          <h2>Supported Domains</h2>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <div class="lp-item"><span class="lp-num">01</span> Lecture Slide / Document</div>
+            <div class="lp-item"><span class="lp-num">02</span> Digital / Electronic Circuit</div>
+            <div class="lp-item"><span class="lp-num">03</span> Graph / Signal Plot</div>
+            <div class="lp-item"><span class="lp-num">04</span> Flowchart / Block Diagram</div>
+            <div class="lp-item"><span class="lp-num">05</span> Mathematical Derivation</div>
+            <div class="lp-item"><span class="lp-num">06</span> Scientific Diagram</div>
+            <div class="lp-item"><span class="lp-num">07</span> Control System Diagram</div>
+            <div class="lp-item"><span class="lp-num">08</span> Engineering Drawing</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RESULTS (full width) -->
+    <div class="results-grid card" id="results-card">
+
+      <!-- Domain header -->
+      <div class="domain-header" id="domain-header">
+        <div class="domain-icon" id="domain-icon">📊</div>
+        <div class="domain-info">
+          <h3 id="domain-label">—</h3>
+          <div class="concept" id="concept-name">—</div>
+          <div class="subject" id="subject-area">—</div>
+        </div>
+        <div class="confidence-display">
+          <div class="confidence-value" id="confidence-val">—</div>
+          <div class="confidence-label">Confidence</div>
+        </div>
+      </div>
+
+      <!-- Two column body -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);">
+
+        <!-- Explanation -->
+        <div style="background:var(--surface);padding:24px;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:14px;">
+            Concept Explanation
+          </div>
+          <div class="explanation-text" id="explanation-text">—</div>
+        </div>
+
+        <!-- Right column: learning points + evidence -->
+        <div style="background:var(--surface);padding:24px;display:flex;flex-direction:column;gap:20px;">
+
+          <div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:12px;">
+              Key Learning Points
+            </div>
+            <div class="learning-points" id="learning-points"></div>
+          </div>
+
+          <div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:12px;">
+              Domain Evidence
+            </div>
+            <div class="evidence-list" id="evidence-list"></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Structural scores row -->
+      <div style="background:var(--surface);padding:20px;border-top:1px solid var(--border);">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:14px;">
+          Structural Vision Scores (OpenCV)
+        </div>
+        <div class="score-bars" id="score-bars"></div>
+      </div>
+
+      <!-- OCR text -->
+      <div style="background:var(--surface);padding:20px;border-top:1px solid var(--border);">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;">
+          Extracted Text (OCR)
+        </div>
+        <div class="ocr-text" id="ocr-text">No text extracted.</div>
+      </div>
+
+      <!-- Meta row -->
+      <div class="meta-row" id="meta-row">
+        <div class="meta-chip">Processing time: <span id="meta-time">—</span></div>
+        <div class="meta-chip">OCR words: <span id="meta-words">—</span></div>
+        <div class="meta-chip">Structural guess: <span id="meta-struct">—</span></div>
+        <div class="meta-chip">Locked domain: <span id="meta-domain">—</span></div>
+      </div>
+
+    </div>
+
+  </div><!-- /main-grid -->
+
+  <footer>
+    SLMVT v1.0 &nbsp;·&nbsp; OpenCV + EasyOCR + Qwen2.5-VL &nbsp;·&nbsp; RTX 4060 Optimized &nbsp;·&nbsp; Academic Vision Pipeline
+  </footer>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let selectedFile = null;
+  const API_URL = 'http://localhost:5000/analyze';
+
+  const DOMAIN_ICONS = {
+    lecture_slide: '📄',
+    digital_circuit: '⚡',
+    graph_plot: '📈',
+    flowchart_diagram: '🔀',
+    mathematical_derivation: '∑',
+    photograph_object: '📷',
+    engineering_drawing: '📐',
+    scientific_diagram: '🔬',
+    control_system: '🎛',
+    unknown: '❓',
+  };
+
+  // ── Upload zone ────────────────────────────────────────────────────────────
+  const uploadZone = document.getElementById('upload-zone');
+  const fileInput = document.getElementById('file-input');
+  const preview = document.getElementById('preview');
+  const analyzeBtn = document.getElementById('analyze-btn');
+
+  uploadZone.addEventListener('click', () => fileInput.click());
+
+  uploadZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    uploadZone.classList.add('drag-over');
+  });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  function handleFile(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      preview.src = ev.target.result;
+      preview.style.display = 'block';
+      uploadZone.querySelector('p').style.display = 'none';
+      uploadZone.querySelector('.upload-icon').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+    analyzeBtn.disabled = false;
+    resetSteps();
+    hideResults();
+    hideError();
+  }
+
+  // ── Pipeline step helpers ──────────────────────────────────────────────────
+  function setStep(n, state, statusText) {
+    const el = document.getElementById(`step-${n}`);
+    const st = document.getElementById(`step-${n}-status`);
+    el.className = 'pipeline-step';
+    if (state === 'active') {
+      el.classList.add('active');
+      st.innerHTML = `<span class="spinner"></span> ${statusText}`;
+    } else if (state === 'done') {
+      el.classList.add('done');
+      st.textContent = '✓ ' + statusText;
+    } else if (state === 'error') {
+      el.classList.add('error');
+      st.textContent = '✗ ' + statusText;
+    } else {
+      st.textContent = statusText || 'WAITING';
+    }
+  }
+
+  function resetSteps() {
+    for (let i = 1; i <= 4; i++) setStep(i, '', 'WAITING');
+  }
+
+  // ── Progress bar ───────────────────────────────────────────────────────────
+  function setProgress(pct) {
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+
+  // ── Results display ────────────────────────────────────────────────────────
+  function showResults(data) {
+    const card = document.getElementById('results-card');
+    card.classList.add('show');
+    card.classList.add('fade-up');
+
+    // Domain header
+    const domain = data.locked_domain || 'unknown';
+    document.getElementById('domain-icon').textContent = DOMAIN_ICONS[domain] || '📊';
+    document.getElementById('domain-label').textContent = data.domain_label || domain;
+    document.getElementById('concept-name').textContent = data.concept_name || '—';
+    document.getElementById('subject-area').textContent = data.subject_area || '—';
+    document.getElementById('confidence-val').textContent =
+      Math.round((data.confidence || 0) * 100) + '%';
+
+    // Explanation
+    const expEl = document.getElementById('explanation-text');
+    const exp = data.explanation || '—';
+    expEl.innerHTML = exp.split('\n\n').map(p => `<p>${p.trim()}</p>`).join('');
+
+    // Learning points
+    const lpEl = document.getElementById('learning-points');
+    lpEl.innerHTML = '';
+    (data.learning_points || []).forEach((pt, i) => {
+      const div = document.createElement('div');
+      div.className = 'lp-item';
+      div.innerHTML = `<span class="lp-num">${String(i+1).padStart(2,'0')}</span>${pt}`;
+      lpEl.appendChild(div);
+    });
+
+    // Evidence
+    const evEl = document.getElementById('evidence-list');
+    evEl.innerHTML = '';
+    (data.domain_evidence || []).forEach(ev => {
+      const div = document.createElement('div');
+      div.className = 'evidence-item';
+      div.textContent = ev;
+      evEl.appendChild(div);
+    });
+
+    // Structural scores
+    const barsEl = document.getElementById('score-bars');
+    barsEl.innerHTML = '';
+    const scores = data.structural_scores || {};
+    const maxScore = Math.max(...Object.values(scores), 0.001);
+    const topDomain = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b, '');
+
+    Object.entries(scores)
+      .sort(([,a],[,b]) => b - a)
+      .forEach(([domain, score]) => {
+        const pct = Math.round((score / maxScore) * 100);
+        const label = domain.replace(/_/g, ' ');
+        const isTop = domain === topDomain;
+        barsEl.innerHTML += `
+          <div class="score-row">
+            <span class="score-label">${label}</span>
+            <div class="score-bar-track">
+              <div class="score-bar-fill ${isTop ? 'top' : ''}" style="width:${pct}%"></div>
+            </div>
+            <span class="score-val">${score.toFixed(3)}</span>
+          </div>`;
+      });
+
+    // OCR text
+    const ocr = data.extracted_text_preview || 'No text extracted.';
+    document.getElementById('ocr-text').textContent = ocr;
+
+    // Meta
+    document.getElementById('meta-time').textContent = (data.processing_time_seconds || 0) + 's';
+    document.getElementById('meta-words').textContent = data.ocr_word_count || 0;
+    document.getElementById('meta-struct').textContent = data.structural_domain_guess || '—';
+    document.getElementById('meta-domain').textContent = data.locked_domain || '—';
+
+    // Scroll to results
+    setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+  }
+
+  function hideResults() {
+    const card = document.getElementById('results-card');
+    card.classList.remove('show', 'fade-up');
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-msg');
+    document.getElementById('error-text').textContent = msg;
+    el.classList.add('show');
+  }
+
+  function hideError() {
+    document.getElementById('error-msg').classList.remove('show');
+  }
+
+  // ── Analyze ────────────────────────────────────────────────────────────────
+  analyzeBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    analyzeBtn.disabled = true;
+    hideError();
+    hideResults();
+    resetSteps();
+    setProgress(0);
+
+    // Simulate pipeline steps with progressive UI
+    setStep(1, 'active', 'RUNNING');
+    setProgress(10);
+    await delay(300);
+
+    setStep(1, 'done', 'COMPLETE');
+    setStep(2, 'active', 'RUNNING');
+    setProgress(30);
+    await delay(300);
+
+    setStep(2, 'done', 'COMPLETE');
+    setStep(3, 'active', 'LOCKING');
+    setProgress(50);
+
+    // Build request
+    const reader = new FileReader();
+    reader.readAsDataURL(selectedFile);
+    reader.onload = async ev => {
+      const b64 = ev.target.result;
+
+      await delay(200);
+      setStep(3, 'done', 'LOCKED');
+      setStep(4, 'active', 'GENERATING');
+      setProgress(70);
+
+      try {
+        const formData = new FormData();
+        formData.append("image", selectedFile);
+        formData.append("backend", "llava");
+
+        const resp = await fetch(API_URL, {
+           method: "POST",
+           body: formData
+});
+
+        setProgress(90);
+
+        if (!resp.ok) {
+          const err = await resp.json();
+          throw new Error(err.error || `HTTP ${resp.status}`);
+        }
+
+        const data = await resp.json();
+        setStep(4, 'done', 'COMPLETE');
+        setProgress(100);
+        await delay(200);
+        showResults(data);
+
+      } catch (err) {
+        setStep(4, 'error', 'FAILED');
+        setProgress(100);
+
+        // Demo mode: show simulated result
+        if (err.message.includes('fetch') || err.message.includes('Failed')) {
+          showDemoResult();
+        } else {
+          showError(`Pipeline error: ${err.message}`);
+        }
+      }
+
+      analyzeBtn.disabled = false;
+    };
+  });
+
+  // ── Demo result (when server not running) ──────────────────────────────────
+  function showDemoResult() {
+    // Reset step 4 to done for demo
+    setStep(4, 'done', 'COMPLETE (DEMO)');
+    setProgress(100);
+
+    showResults({
+      subject_area: "Electronics / Digital Systems",
+      concept_name: "NAND Gate Logic Network — Full Adder Circuit",
+      explanation: `This circuit diagram illustrates a 1-bit full adder implemented using NAND gates. A full adder is a fundamental digital logic circuit that computes the arithmetic sum of three binary inputs: two operand bits (A and B) and a carry-in (Cin).
+
+The circuit produces two outputs: a Sum bit and a Carry-out (Cout). The NAND-only implementation exploits the fact that NAND is a universal gate — any Boolean function can be realized using only NAND gates, making it highly efficient for IC fabrication.
+
+The first stage computes A XOR B using a network of four NAND gates. This result is then XORed with Cin to generate the Sum output. The Carry-out is generated by a separate AND-OR network also implemented as NAND gates.`,
+      learning_points: [
+        "A full adder extends the half adder by including a carry-in input, enabling chaining for multi-bit addition.",
+        "NAND is a universal gate: AND, OR, NOT, XOR can all be constructed from NAND alone.",
+        "The critical path through the circuit determines the maximum operating frequency.",
+        "Full adders are the building blocks of ripple-carry adders, carry-lookahead adders, and ALUs."
+      ],
+      confidence: 0.91,
+      domain_evidence: [
+        "Structural: 12 rectangles detected, high H/V line count → digital_circuit (score 0.83)",
+        "Keywords: 'gate', 'nand', 'vcc', 'gnd', 'output' → digital_circuit override triggered",
+        "Override rule B: ≥3 circuit keywords + rectangles → locked to digital_circuit",
+        "Fused confidence: 0.91 (structural 65% + keyword 35%)"
+      ],
+      locked_domain: "digital_circuit",
+      domain_label: "Digital / Electronic Circuit",
+      structural_domain_guess: "digital_circuit",
+      ocr_word_count: 47,
+      processing_time_seconds: 4.2,
+      structural_scores: {
+        digital_circuit: 0.832,
+        flowchart_diagram: 0.421,
+        lecture_slide: 0.198,
+        graph_plot: 0.087,
+        mathematical_derivation: 0.064,
+        engineering_drawing: 0.312,
+        scientific_diagram: 0.121,
+        photograph_object: 0.034
+      },
+      extracted_text_preview: "A B Cin S Cout VCC GND NAND NAND NAND NAND NAND NAND NAND Full Adder 1-bit"
+    });
+  }
+
+  function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+venv/
+venv311/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.cache/
+*.safetensors
+*.bin
+*.pt
+*.pth
